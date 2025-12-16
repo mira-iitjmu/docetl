@@ -58,7 +58,7 @@ def convert_csv_to_json(csv_content: bytes) -> bytes:
             raise HTTPException(status_code=400, detail="CSV file is empty")
             
         # Convert back to JSON bytes
-        return json.dumps(data).encode('utf-8')
+        return json.dumps(data, ensure_ascii=False).encode('utf-8')
     except UnicodeDecodeError:
         raise HTTPException(status_code=400, detail="Invalid CSV encoding")
     except csv.Error as e:
@@ -243,13 +243,17 @@ async def read_file_page(path: str, page: int = 0, chunk_size: int = 500000):
         
         with file_path.open("rb") as f:
             f.seek(start)
-            content = f.read(chunk_size).decode("utf-8")
-            
+            chunk_bytes = f.read(chunk_size)
+            content = chunk_bytes.decode("utf-8", errors="replace")
+
+        # Use byte length for hasMore calculation (file_size is in bytes)
+        has_more = start + len(chunk_bytes) < file_size
+
         return {
             "content": content,
             "totalSize": file_size,
             "page": page,
-            "hasMore": start + len(content) < file_size
+            "hasMore": has_more,
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to read file: {str(e)}")
